@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VonTrace — Vulnerable Trace</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0a0c10;
+  --surface: #12151c;
+  --border: #1e232e;
+  --text: #e6e8ed;
+  --muted: #8b92a5;
+  --amber: #f59e0b;
+  --blue: #3b82f6;
+  --violet: #8b5cf6;
+  --green: #10b981;
+  --critical: #ef4444;
+  --high: #f97316;
+  --medium: #eab308;
+  --low: #22c55e;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Inter', system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  padding: 24px;
+}
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 28px;
+}
+.logo {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.logo span { color: var(--amber); }
+.counters {
+  display: flex;
+  gap: 16px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.counter span { font-weight: 600; color: var(--text); }
+.layers {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-bottom: 28px;
+}
+.layer-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px;
+  cursor: pointer;
+  transition: border-color 0.2s, transform 0.15s;
+  position: relative;
+  overflow: hidden;
+}
+.layer-card:hover { transform: translateY(-2px); }
+.layer-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+}
+.layer-card.detection::before { background: var(--amber); }
+.layer-card.pinpoint::before { background: var(--blue); }
+.layer-card.dissect::before { background: var(--violet); }
+.layer-card.solution::before { background: var(--green); }
+.layer-card h3 { font-size: 0.95rem; margin-bottom: 6px; }
+.layer-card .count {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 1.6rem;
+  font-weight: 600;
+}
+.layer-card .sub { color: var(--muted); font-size: 0.8rem; margin-top: 4px; }
+.banner {
+  background: #1c1408;
+  border: 1px solid var(--amber);
+  border-radius: 10px;
+  padding: 12px 16px;
+  margin-bottom: 20px;
+  display: none;
+  font-size: 0.9rem;
+}
+.banner.show { display: block; }
+.banner strong { color: var(--amber); }
+.table-wrap {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+th {
+  text-align: left;
+  padding: 12px 16px;
+  color: var(--muted);
+  font-weight: 500;
+  border-bottom: 1px solid var(--border);
+  background: #0e1117;
+}
+td { padding: 12px 16px; border-bottom: 1px solid var(--border); }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: #161a22; }
+.sev {
+  display: inline-block;
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+.sev.critical { background: var(--critical); }
+.sev.high { background: var(--high); }
+.sev.medium { background: var(--medium); }
+.sev.low { background: var(--low); }
+.mono { font-family: 'IBM Plex Mono', monospace; font-size: 0.82rem; }
+.actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 20px;
+}
+button {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 16px;
+  font-family: inherit;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+button.primary { background: var(--blue); border-color: var(--blue); }
+button:hover { opacity: 0.9; }
+.slideover {
+  position: fixed;
+  top: 0; right: 0; bottom: 0;
+  width: 420px;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  padding: 24px;
+  transform: translateX(100%);
+  transition: transform 0.25s ease;
+  overflow-y: auto;
+  z-index: 100;
+}
+.slideover.open { transform: translateX(0); }
+.slideover h2 { margin-bottom: 16px; font-size: 1.1rem; }
+.block { margin-bottom: 18px; }
+.block h4 { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-bottom: 6px; }
+.footer {
+  margin-top: 40px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+@media (max-width: 900px) {
+  .layers { grid-template-columns: 1fr 1fr; }
+  .slideover { width: 100%; }
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="logo">Von<span>Trace</span></div>
+  <div class="counters" id="counters">
+    <div>Detected <span id="c-det">0</span></div>
+    <div>Pinpointed <span id="c-pin">0</span></div>
+    <div>Dissecting <span id="c-dis">0</span></div>
+    <div>Solved <span id="c-sol">0</span></div>
+  </div>
+</div>
+
+<div class="banner" id="needsYou"><strong>Needs You</strong> — one or more findings require judgment in Dissect or Solution.</div>
+
+<div class="layers">
+  <div class="layer-card detection" onclick="filterLayer('detection')">
+    <h3>1. Detection</h3>
+    <div class="count" id="n-det">0</div>
+    <div class="sub">Spot the problem</div>
+  </div>
+  <div class="layer-card pinpoint" onclick="filterLayer('pinpoint')">
+    <h3>2. Pinpoint</h3>
+    <div class="count" id="n-pin">0</div>
+    <div class="sub">Locate exactly</div>
+  </div>
+  <div class="layer-card dissect" onclick="filterLayer('dissect')">
+    <h3>3. Dissect</h3>
+    <div class="count" id="n-dis">0</div>
+    <div class="sub">Understand why</div>
+  </div>
+  <div class="layer-card solution" onclick="filterLayer('solution')">
+    <h3>4. Solution</h3>
+    <div class="count" id="n-sol">0</div>
+    <div class="sub">Fix it</div>
+  </div>
+</div>
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Title</th>
+        <th>Severity</th>
+        <th>Status</th>
+        <th>Age</th>
+      </tr>
+    </thead>
+    <tbody id="findingsBody"></tbody>
+  </table>
+</div>
+
+<div class="actions">
+  <button onclick="pullKEV()">Pull CISA KEV</button>
+  <button class="primary" onclick="exportReport()">Export Report</button>
+</div>
+
+<div class="slideover" id="panel">
+  <h2 id="panelTitle">Finding</h2>
+  <div id="panelContent"></div>
+  <button onclick="closePanel()" style="margin-top:20px">Close</button>
+</div>
+
+<div class="footer">Sponsored by CREIGNIFICENT LLC · Lab / authorized targets only</div>
+
+<script>
+// Embedded findings store — single source of truth
+let findings = JSON.parse(localStorage.getItem('vontrace') || '[]');
+
+function save() {
+  localStorage.setItem('vontrace', JSON.stringify(findings));
+  render();
+}
+
+function newFinding(partial) {
+  const id = 'VT-' + new Date().toISOString().slice(0,10).replace(/-/g,'') + '-' + String(findings.length + 1).padStart(3,'0');
+  return {
+    finding_id: id,
+    title: partial.title || 'Untitled',
+    layer_status: 'detection',
+    detection: { source: partial.source || 'manual', detected_at: new Date().toISOString(), raw_evidence: partial.evidence || '' },
+    pinpoint: { asset_type: null, asset_id: null },
+    dissect: { severity: 'medium', classification: {}, root_cause: '' },
+    solution: { recommended_fix: '', status: 'pending' },
+    metadata: { created_by: 'VonTrace', lab_target: true, authorized: true }
+  };
+}
+
+function render() {
+  const counts = { detection:0, pinpoint:0, dissect:0, solution:0 };
+  findings.forEach(f => { if (counts[f.layer_status] !== undefined) counts[f.layer_status]++; });
+  document.getElementById('n-det').textContent = counts.detection;
+  document.getElementById('n-pin').textContent = counts.pinpoint;
+  document.getElementById('n-dis').textContent = counts.dissect;
+  document.getElementById('n-sol').textContent = counts.solution;
+  document.getElementById('c-det').textContent = counts.detection;
+  document.getElementById('c-pin').textContent = counts.pinpoint;
+  document.getElementById('c-dis').textContent = counts.dissect;
+  document.getElementById('c-sol').textContent = counts.solution;
+
+  const needsYou = findings.some(f => (f.layer_status === 'dissect' || f.layer_status === 'solution') && (!f.dissect.root_cause || !f.solution.recommended_fix));
+  document.getElementById('needsYou').classList.toggle('show', needsYou);
+
+  const tbody = document.getElementById('findingsBody');
+  tbody.innerHTML = '';
+  findings.forEach(f => {
+    const age = Math.floor((Date.now() - new Date(f.detection.detected_at)) / 86400000);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="mono">${f.finding_id}</td>
+      <td>${f.title}</td>
+      <td><span class="sev ${f.dissect.severity || 'medium'}"></span>${f.dissect.severity || 'medium'}</td>
+      <td>${f.layer_status}</td>
+      <td>${age}d</td>
+    `;
+    tr.onclick = () => openPanel(f);
+    tbody.appendChild(tr);
+  });
+}
+
+function filterLayer(layer) {
+  // simple filter highlight — full list always shown for simplicity
+  document.querySelectorAll('.layer-card').forEach(c => c.style.opacity = '0.6');
+  event.currentTarget.style.opacity = '1';
+}
+
+function openPanel(f) {
+  document.getElementById('panelTitle').textContent = f.finding_id;
+  document.getElementById('panelContent').innerHTML = `
+    <div class="block"><h4>Title</h4><div>${f.title}</div></div>
+    <div class="block"><h4>Detection</h4><div>Source: ${f.detection.source}<br>Evidence: ${f.detection.raw_evidence || '—'}</div></div>
+    <div class="block"><h4>Pinpoint</h4><div>${f.pinpoint.asset_id || 'Not set'}</div></div>
+    <div class="block"><h4>Dissect</h4><div>Severity: ${f.dissect.severity || 'unset'}<br>Root cause: ${f.dissect.root_cause || 'Needs you'}</div></div>
+    <div class="block"><h4>Solution</h4><div>${f.solution.recommended_fix || 'Needs you'}<br>Status: ${f.solution.status}</div></div>
+  `;
+  document.getElementById('panel').classList.add('open');
+}
+function closePanel() { document.getElementById('panel').classList.remove('open'); }
+
+async function pullKEV() {
+  try {
+    const res = await fetch('https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json');
+    const data = await res.json();
+    const recent = (data.vulnerabilities || []).slice(0, 5);
+    recent.forEach(v => {
+      const f = newFinding({
+        title: v.vulnerabilityName || v.cveID,
+        source: 'kev_feed',
+        evidence: `${v.cveID} — ${v.shortDescription || ''} (due ${v.dueDate || 'n/a'})`
+      });
+      f.dissect.severity = 'high';
+      findings.unshift(f);
+    });
+    save();
+    alert(`Pulled ${recent.length} KEV items into Detection.`);
+  } catch (e) {
+    alert('KEV pull failed (CORS or network). Add findings manually for now.');
+  }
+}
+
+function exportReport() {
+  const verified = findings.filter(f => f.solution.status === 'verified' || f.layer_status === 'solution');
+  if (!verified.length) { alert('No verified findings to export yet.'); return; }
+  let md = '# VonTrace Report\n\nSponsored by CREIGNIFICENT LLC\n\n';
+  verified.forEach(f => {
+    md += `## ${f.finding_id}: ${f.title}\n`;
+    md += `- Detected: ${f.detection.detected_at} via ${f.detection.source}\n`;
+    md += `- Severity: ${f.dissect.severity}\n`;
+    md += `- Root cause: ${f.dissect.root_cause || 'n/a'}\n`;
+    md += `- Fix: ${f.solution.recommended_fix || 'n/a'}\n`;
+    md += `- Status: ${f.solution.status}\n\n`;
+  });
+  const blob = new Blob([md], { type: 'text/markdown' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'VonTrace-Report.md';
+  a.click();
+}
+
+// init
+render();
+</script>
+</body>
+</html>
