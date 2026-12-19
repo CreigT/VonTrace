@@ -1,0 +1,41 @@
+{
+  "finding_id": "VT-YYYYMMDD-001",
+  "title": "Short description of the vulnerability",
+  "layer_status": "detection",
+  "detection": {
+    "source": "nuclei | openvas | kev_feed | manual | ai_monitor",
+    "detected_at": "ISO-8601 timestamp",
+    "raw_evidence": "Scanner output or log excerpt"
+  },
+  "pinpoint": {
+    "asset_type": "host | service | prompt | tool | model | code_path",
+    "asset_id": "IP, hostname, prompt hash, tool name, etc.",
+    "port": null,
+    "service": null,
+    "ai_component": null
+  },
+  "dissect": {
+    "severity": "critical | high | medium | low | info",
+    "cvss_score": null,
+    "attack_path": "Step-by-step how an attacker would exploit this",
+    "classification": {
+      "owasp_llm_top10": null,
+      "mitre_atlas": null,
+      "cwe": null
+    },
+    "root_cause": "Why the vulnerability exists"
+  },
+  "solution": {
+    "playbook_id": null,
+    "recommended_fix": "Concrete remediation steps",
+    "status": "pending | applied | verified | false_positive",
+    "applied_at": null,
+    "verified_at": null
+  },
+  "metadata": {
+    "created_by": "VonTrace",
+    "lab_target": true,
+    "authorized": true,
+    "labels": []
+  }
+}
